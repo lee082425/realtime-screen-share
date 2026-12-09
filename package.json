@@ -1,0 +1,32 @@
+{
+  "name": "screen-share",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "跨网络屏幕共享 + 双向语音通话（WebRTC，Windows ↔ 安卓）",
+  "scripts": {
+    "start": "node server/server.js",
+    "cert": "node server/make-cert.js",
+    "test": "node test/smoke.mjs && node test/stun.mjs && node test/e2e.mjs",
+    "test:smoke": "node test/smoke.mjs",
+    "test:stun": "node test/stun.mjs",
+    "test:e2e": "node test/e2e.mjs",
+    "acceptance": "node test/acceptance.mjs",
+    "net": "node deploy/check-network.mjs"
+  },
+  "dependencies": {
+    "localtunnel": "^2.0.2",
+    "nat-upnp": "^1.1.1",
+    "node-forge": "^1.3.1",
+    "node-turn": "^0.0.6",
+    "selfsigned": "^5.5.0",
+    "tunnelmole": "^2.4.3",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.12.0"
+  }
+}

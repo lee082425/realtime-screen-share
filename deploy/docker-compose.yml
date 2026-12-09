@@ -1,0 +1,50 @@
+# TURN 中转服务器 + （可选）Caddy 自动 HTTPS
+#
+# 用法：
+#   1. 先把 turnserver.conf 里的三处「请替换」改掉
+#   2. docker compose up -d
+#   3. 在服务器上运行 node deploy/check-network.mjs 确认网络类型
+#
+# Windows 上运行 coturn 建议用 Docker Desktop（WSL2 后端）——
+# coturn 没有官方 Windows 原生版本。
+
+services:
+  coturn:
+    image: coturn/coturn:latest
+    container_name: screenshare-turn
+    restart: unless-stopped
+
+    # 必须用 host 网络模式：
+    # TURN 会动态分配 49152–49200 范围内的端口做中继，
+    # 桥接网络下这些端口没法一一映射出去。
+    network_mode: host
+
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+
+    # 提示：家宽上行 30–50 Mbps 可承载 2K@60（约 20 Mbps，中转时进出共约 40 Mbps）。
+    # 但中转流量是实打实的 —— 记得靠服务端的 maxBitrate 限制住单会话占用。
+
+  # ── 可选：用真实证书替代自签证书 ──
+  # 好处是手机不再需要点「继续前往」跳过证书警告。
+  # 前提：一个域名 + DNS 服务商的 API Token。
+  # 注意这【不需要】80 端口，也就绕开了运营商对 80/443 的封禁和 ICP 备案问题。
+  #
+  # caddy:
+  #   image: caddy:latest
+  #   container_name: screenshare-caddy
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8443:8443"
+  #   volumes:
+  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy_data:/data
+  #     - caddy_config:/config
+  #   environment:
+  #     - CF_API_TOKEN=${CF_API_TOKEN}
+  #
+  # volumes:
+  #   caddy_data:
+  #   caddy_config:

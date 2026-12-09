@@ -1,0 +1,35 @@
+# Caddy 配置 —— 用真实证书替代自签证书
+#
+# 为什么用 8443 而不是 443：
+#   国内三大运营商在家宽上普遍封禁 80 和 443。
+#   但安全上下文（getDisplayMedia 的硬性前提）只要求 https://，不要求端口号，
+#   所以 https://你的域名:8443 完全满足条件。
+#
+# 为什么用 DNS-01 验证：
+#   常规的 ACME 验证要占用 80 端口，而 80 被运营商封了。
+#   DNS-01 通过 DNS 记录验证域名所有权，不需要任何入站端口，
+#   同时也就绕开了 ICP 备案问题（备案针对的是 80/443 的对外服务）。
+
+{
+	# 邮箱用于接收证书到期通知
+	email 你的邮箱@example.com
+}
+
+你的域名.example.com:8443 {
+	# DNS-01 验证。以 Cloudflare 为例，其他服务商见 Caddy 文档的 dns 插件列表。
+	# CF_API_TOKEN 通过环境变量传入，不要写死在文件里。
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+
+	# 信令走 WebSocket，Caddy 会自动处理升级
+	reverse_proxy /ws localhost:8443
+	reverse_proxy /api/* localhost:8443
+
+	# 静态页面
+	root * ./public
+	file_server
+
+	# 关掉压缩 —— 视频信令里没有可压缩的文本，省点 CPU
+	encode none
+}

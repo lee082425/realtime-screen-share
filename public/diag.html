@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>设备自检 — 屏幕共享</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #181c23; --line: #2a3140;
+    --fg: #e6e9ef; --dim: #8b95a7; --ok: #3ddc84; --bad: #ff6b6b; --warn: #ffc857;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    background: var(--bg); color: var(--fg);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--dim); font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 16px; margin-bottom: 12px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--dim); font-weight: 600; }
+  .row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 12px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.04);
+  }
+  .row:last-child { border-bottom: 0; }
+  .row .k { color: var(--dim); flex-shrink: 0; }
+  .row .v { text-align: right; word-break: break-word; font-variant-numeric: tabular-nums; }
+  .ok  { color: var(--ok); }
+  .bad { color: var(--bad); }
+  .warn{ color: var(--warn); }
+  button {
+    width: 100%; padding: 15px; font-size: 16px; font-weight: 600;
+    background: #2563eb; color: #fff; border: 0; border-radius: 9px;
+    cursor: pointer; margin-top: 6px; font-family: inherit;
+  }
+  button:active { background: #1d4ed8; }
+  button:disabled { background: #2a3140; color: var(--dim); cursor: default; }
+  pre {
+    background: #0b0e13; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px; overflow-x: auto; font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word; margin: 0;
+  }
+  .verdict { font-size: 16px; font-weight: 700; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+
+<h1>设备自检</h1>
+<div class="sub">在目标设备上打开本页，即可确定它能否参与屏幕共享。<br>尤其用于回答：「这台手机能不能共享自己的屏幕？」</div>
+
+<div class="card">
+  <h2>环境</h2>
+  <div id="env"></div>
+</div>
+
+<div class="card">
+  <h2>屏幕共享能力</h2>
+  <div id="cap"></div>
+  <p class="verdict" id="verdict"></p>
+</div>
+
+<div class="card">
+  <h2>视频编解码器</h2>
+  <div id="codecs"></div>
+</div>
+
+<div class="card">
+  <h2>实测：真实发起一次屏幕采集</h2>
+  <div class="sub" style="margin:0 0 10px">
+    上面的能力检测可能有假象，这一步会真正弹出采集授权。必须由点击触发。
+  </div>
+  <button id="testBtn">开始测试屏幕采集</button>
+  <div id="testResult" style="margin-top:12px"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function row(k, v, cls) {
+  return `<div class="row"><span class="k">${k}</span><span class="v ${cls || ''}">${v}</span></div>`;
+}
+
+// ---- 环境 ----
+(function env() {
+  const ua = navigator.userAgent;
+  let browser = '未知';
+  if (/Edg\//.test(ua)) browser = 'Edge ' + (ua.match(/Edg\/([\d.]+)/)?.[1] ?? '');
+  else if (/Chrome\//.test(ua)) browser = 'Chrome ' + (ua.match(/Chrome\/([\d.]+)/)?.[1] ?? '');
+  else if (/Firefox\//.test(ua)) browser = 'Firefox ' + (ua.match(/Firefox\/([\d.]+)/)?.[1] ?? '');
+  else if (/Safari\//.test(ua)) browser = 'Safari';
+
+  let os = '未知';
+  if (/Android/.test(ua)) os = 'Android ' + (ua.match(/Android ([\d.]+)/)?.[1] ?? '');
+  else if (/Windows/.test(ua)) os = 'Windows';
+  else if (/iPhone|iPad/.test(ua)) os = 'iOS';
+
+  const secure = window.isSecureContext;
+  $('env').innerHTML =
+    row('设备', os + (/Mobi|Android/.test(ua) ? '（移动端）' : '（桌面端）')) +
+    row('浏览器', browser) +
+    row('安全上下文', secure ? '是' : '否', secure ? 'ok' : 'bad') +
+    row('页面地址', location.origin) +
+    (secure ? '' : row('', '⚠️ 非安全上下文下 mediaDevices 会是 undefined，一切采集 API 都不可用', 'bad'));
+})();
+
+// ---- 屏幕共享能力 ----
+(function cap() {
+  const md = navigator.mediaDevices;
+  const hasGDM = typeof md?.getDisplayMedia === 'function';
+  const hasGUM = typeof md?.getUserMedia === 'function';
+  const hasStats = typeof RTCPeerConnection?.prototype?.getStats === 'function';
+  const hasSetParams = typeof RTCRtpSender?.prototype?.setParameters === 'function';
+  const hasContentHint = 'contentHint' in (window.MediaStreamTrack?.prototype ?? {});
+  const hasWakeLock = 'wakeLock' in navigator;
+
+  // 判断移动端：安卓 Chrome 不支持 getDisplayMedia，这是平台限制
+  const isMobile = /Android|iPhone|iPad|Mobi/.test(navigator.userAgent);
+
+  $('cap').innerHTML =
+    row('getDisplayMedia（采集屏幕）', hasGDM ? '支持' : '不支持', hasGDM ? 'ok' : 'bad') +
+    row('getUserMedia（采集麦克风）', hasGUM ? '支持' : '不支持', hasGUM ? 'ok' : 'bad') +
+    row('RTCPeerConnection.getStats', hasStats ? '支持' : '不支持', hasStats ? 'ok' : 'bad') +
+    row('sender.setParameters', hasSetParams ? '支持' : '不支持', hasSetParams ? 'ok' : 'bad') +
+    row('track.contentHint', hasContentHint ? '支持' : '不支持', hasContentHint ? 'ok' : 'bad') +
+    row('Screen Wake Lock（屏幕常亮）', hasWakeLock ? '支持' : '不支持', hasWakeLock ? 'ok' : 'dim');
+
+  const verdict = $('verdict');
+  if (hasGDM) {
+    verdict.textContent = '✓ 本设备可以共享自己的屏幕';
+    verdict.className = 'verdict ok';
+  } else if (isMobile) {
+    verdict.innerHTML = '✗ 本设备<b>不能</b>共享自己的屏幕<br><span style="font-weight:400;font-size:13px;color:var(--dim)">这是安卓/iOS 的平台限制：移动端浏览器不提供屏幕采集 API。本设备仍可<b>观看</b>对方屏幕并参与语音。</span>';
+    verdict.className = 'verdict bad';
+  } else {
+    verdict.textContent = '✗ 本设备不能共享自己的屏幕';
+    verdict.className = 'verdict bad';
+  }
+})();
+
+// ---- 编解码器 ----
+(function codecs() {
+  if (!window.RTCRtpSender?.getCapabilities) {
+    $('codecs').innerHTML = row('', '不支持 getCapabilities', 'bad');
+    return;
+  }
+  const v = RTCRtpSender.getCapabilities('video')?.codecs ?? [];
+  const a = RTCRtpSender.getCapabilities('audio')?.codecs ?? [];
+  const uniq = (list) => [...new Set(list.map(c => c.mimeType.replace('video/', '').replace('audio/', '')))];
+
+  const vList = uniq(v);
+  const h264Profiles = v.filter(c => /H264/i.test(c.mimeType))
+    .map(c => (c.sdpFmtpLine || '').match(/profile-level-id=([0-9a-f]+)/i)?.[1])
+    .filter(Boolean);
+
+  $('codecs').innerHTML =
+    row('视频', vList.join(', ') || '无') +
+    row('音频', uniq(a).join(', ') || '无') +
+    (h264Profiles.length
+      ? row('H.264 profile-level-id', [...new Set(h264Profiles)].join(', '))
+      : '');
+})();
+
+// ---- 真实采集测试：这是唯一有决定性的检测 ----
+$('testBtn').addEventListener('click', async () => {
+  const btn = $('testBtn');
+  const out = $('testResult');
+  btn.disabled = true;
+  btn.textContent = '采集中…';
+  out.innerHTML = '';
+
+  const md = navigator.mediaDevices;
+  if (typeof md?.getDisplayMedia !== 'function') {
+    out.innerHTML = row('结果', '本设备不提供 getDisplayMedia', 'bad');
+    btn.textContent = '无法测试（API 不存在）';
+    return;
+  }
+
+  let stream;
+  try {
+    stream = await md.getDisplayMedia({
+      video: { width: { ideal: 2560 }, height: { ideal: 1440 }, frameRate: { ideal: 60, max: 60 } },
+      audio: false,
+    });
+  } catch (err) {
+    out.innerHTML = row('结果', '采集被拒绝或失败：' + err.name, 'bad') +
+      row('详情', err.message || '', '');
+    btn.disabled = false;
+    btn.textContent = '重新测试';
+    return;
+  }
+
+  const track = stream.getVideoTracks()[0];
+  const s = track.getSettings();
+  const caps = track.getCapabilities?.() ?? {};
+
+  out.innerHTML =
+    row('结果', '成功采集到屏幕', 'ok') +
+    row('实际分辨率', `${s.width} × ${s.height}`) +
+    row('实际帧率', s.frameRate ? s.frameRate + ' fps' : '未报告') +
+    row('displaySurface', s.displaySurface ?? '—') +
+    row('分辨率上限', caps.width?.max ? caps.width.max + ' px' : '—') +
+    row('帧率上限', caps.frameRate?.max ? caps.frameRate.max + ' fps' : '—');
+
+  setTimeout(() => { stream.getTracks().forEach(t => t.stop()); btn.textContent = '测试完成（已停止采集）'; }, 4000);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+node_modules/
+certs/
+runtime-logs/
+.venv*/
+*.log
+*.pem
+*.key
+.env
+turn.env
+__pycache__/
+.DS_Store
+public/_apk/
+public/*.crt

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>运动测试图 — 屏幕共享验收</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud {
+    position: fixed; top: 12px; left: 12px;
+    font: 600 13px/1.5 ui-monospace, Consolas, monospace;
+    color: #0f0; text-shadow: 0 0 6px #000;
+    background: rgba(0,0,0,.55); padding: 10px 14px; border-radius: 8px;
+    pointer-events: none;
+  }
+  #hud b { color: #fff; }
+  #hint {
+    position: fixed; bottom: 12px; left: 12px; right: 12px;
+    font: 13px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+    color: #bbb; text-shadow: 0 0 6px #000; text-align: center;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  源渲染帧率 <b id="srcFps">—</b> fps<br>
+  目标 60fps · 已运行 <b id="elapsed">0</b>s<br>
+  <span style="color:#888">用共享屏幕选中本窗口，转到统计面板看「接收」那一栏</span>
+</div>
+<div id="hint">本页刻意制造每帧都全屏变化的画面，用来压测编码器。按 F11 全屏效果更好。</div>
+
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d', { alpha: false });
+
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = c.width = Math.floor(innerWidth * dpr);
+  H = c.height = Math.floor(innerHeight * dpr);
+}
+addEventListener('resize', resize);
+resize();
+
+// 每帧都全屏变化的测试图：
+//  - 快速平移的高对比条纹 -> 压满运动估计
+//  - 细密文字与细线        -> 压满细节保留（屏幕内容编码器的难点）
+//  - 大色块扫动            -> 保证整个画面每帧都在变，避免编码器跳过重复帧
+const TEXTS = [
+  '2560×1440 · 60fps 压测',
+  'The quick brown fox jumps over the lazy dog',
+  '细密文字细节 0123456789 !@#$%^&*()',
+  'llllllllllllllllllllllllll',
+  '屏幕内容编码器的难点在于文字清晰度',
+];
+const THIN_LINES = 60;
+
+let frames = 0, fps = 0, t0 = performance.now(), lastFpsT = t0;
+const srcFpsEl = document.getElementById('srcFps');
+const elapsedEl = document.getElementById('elapsed');
+
+function draw(t) {
+  const time = t / 1000;
+
+  // 背景：整体色相缓慢循环，保证每帧全屏都在变
+  const hue = (time * 40) % 360;
+  ctx.fillStyle = `hsl(${hue}, 55%, 12%)`;
+  ctx.fillRect(0, 0, W, H);
+
+  // 平移条纹
+  const stripeW = Math.max(24, W / 60);
+  const offset = (time * 900) % (stripeW * 2);
+  ctx.fillStyle = `hsl(${(hue + 180) % 360}, 80%, 55%)`;
+  for (let x = -stripeW * 2 + offset; x < W; x += stripeW * 2) {
+    ctx.fillRect(x, 0, stripeW, H);
+  }
+
+  // 细线阵列：考验编码器能否保住细节
+  ctx.strokeStyle = 'rgba(255,255,255,.85)';
+  ctx.lineWidth = Math.max(1, dpr);
+  for (let i = 0; i < THIN_LINES; i++) {
+    const y = (H * i / THIN_LINES + time * 60) % H;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // 跳动的文字块：屏幕共享最怕的"文字糊掉"就在这里看
+  ctx.font = `600 ${Math.round(H / 22)}px ui-monospace, Consolas, monospace`;
+  ctx.textBaseline = 'middle';
+  TEXTS.forEach((s, i) => {
+    const y = H * (0.18 + i * 0.16);
+    const x = (Math.sin(time * (1.4 + i * 0.3)) * 0.5 + 0.5) * (W - ctx.measureText(s).width);
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    ctx.fillText(s, x + 2, y + 2);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(s, x, y);
+  });
+
+  // 旋转色轮：大范围运动
+  const cx = W * 0.85, cy = H * 0.85, r = Math.min(W, H) * 0.11;
+  for (let i = 0; i < 12; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, time * 3 + i * Math.PI / 6, time * 3 + (i + 1) * Math.PI / 6);
+    ctx.closePath();
+    ctx.fillStyle = `hsl(${(i * 30 + time * 120) % 360}, 90%, 60%)`;
+    ctx.fill();
+  }
+
+  // 帧率统计
+  frames++;
+  const now = performance.now();
+  if (now - lastFpsT >= 500) {
+    fps = (frames * 1000) / (now - lastFpsT);
+    frames = 0;
+    lastFpsT = now;
+    srcFpsEl.textContent = fps.toFixed(1);
+    elapsedEl.textContent = ((now - t0) / 1000).toFixed(0);
+  }
+
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

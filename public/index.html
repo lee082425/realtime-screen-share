@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="data:,">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="跨屏">
+<title>屏幕共享</title>
+<link rel="stylesheet" href="/css/style.css?v=40">
+</head>
+<body>
+
+<!-- ══════════ 大厅 ══════════ -->
+<section id="lobby">
+  <div class="lobby-card">
+    <h1>屏幕共享</h1>
+    <p class="lobby-sub">电脑共享屏幕 · 双向语音 · 跨网络</p>
+
+    <button id="btnCreate" class="primary big">创建房间</button>
+    <button id="btnInstall" class="primary" hidden>安装为应用</button>
+
+    <div class="divider"><span>或</span></div>
+
+    <div class="join-row">
+      <input id="joinCode" type="text" inputmode="latin" autocomplete="off"
+             autocapitalize="characters" spellcheck="false"
+             placeholder="6 位房间码" maxlength="6">
+      <button id="btnJoin" class="primary">加入</button>
+    </div>
+
+    <p id="lobbyMsg" class="msg" hidden></p>
+
+    <p class="lobby-note">
+      首次访问会看到证书警告，这是自签证书的正常现象 ——
+      点「高级」→「继续前往」即可，连接仍然是加密的。
+    </p>
+    <p class="lobby-note">
+      <a href="/diag">设备自检</a> · 检查本设备是否支持屏幕共享
+    </p>
+  </div>
+</section>
+
+<!-- ══════════ 房间 ══════════ -->
+<section id="room" hidden>
+  <header class="bar">
+    <span id="status" class="status">—</span>
+    <span class="spacer"></span>
+    <span id="remoteMic" class="chip">对方麦克风：关</span>
+    <span id="remoteSysAudio" class="chip">对方系统声音：关</span>
+    <span class="chip code">房间码 <b id="roomCode"></b></span>
+  </header>
+
+  <div id="videoWrap">
+    <video id="remoteVideo" autoplay playsinline muted></video>
+    <video id="localVideo" autoplay playsinline muted hidden></video>
+    <video id="compatStreamVideo" autoplay playsinline muted hidden></video>
+    <img id="compatVideo" alt="Remote screen in compatibility mode" hidden>
+    <div id="remoteHint" class="hint">等待对方加入…</div>
+  </div>
+
+  <p id="diagMsg" class="msg" hidden></p>
+
+  <div class="controls">
+    <button id="btnShare" class="ctl">共享屏幕</button>
+    <button id="btnCompat" class="ctl">兼容模式</button>
+    <button id="btnMic" class="ctl">麦克风 关</button>
+    <button id="btnSystemAudio" class="ctl">系统声音 关</button>
+    <button id="btnSpeaker" class="ctl active">听对方 开</button>
+
+    <label class="select-wrap">
+      <span>共享方式</span>
+      <select id="shareMode">
+        <option value="hd">高清 WebRTC · 1080p60</option>
+        <option value="smooth">原生 60fps · 自适应</option>
+        <option value="compat">兼容截图 · 低带宽</option>
+      </select>
+    </label>
+
+    <label class="select-wrap">
+      <span>分辨率</span>
+      <select id="resolution"></select>
+    </label>
+
+    <label class="select-wrap">
+      <span>帧率</span>
+      <select id="fps"></select>
+    </label>
+
+    <button id="btnFullscreen" class="ctl">全屏</button>
+    <button id="btnLeave" class="ctl danger">离开</button>
+  </div>
+
+  <div class="stats">
+    <button id="btnToggleStats" class="ctl ghost">展开统计</button>
+    <div id="statsBody" class="stats-body" hidden></div>
+  </div>
+</section>
+
+<script type="module" src="/js/main.js?v=47"></script>
+</body>
+</html>

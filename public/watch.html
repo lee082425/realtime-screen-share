@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>手机观看 — 跨屏共享</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1115; --bar:#171a21; --text:#f4f5f7; --dim:#9aa3b2; --ok:#43d17c; --warn:#f4b942; --bad:#ff667a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; overflow:hidden; }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--bar); border-bottom:1px solid #292e39; }
+  #state { flex:1; min-width:0; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #fps { color:var(--ok); font-variant-numeric:tabular-nums; font-weight:700; }
+  #controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; background:#141820; border-bottom:1px solid #292e39; font-size:12px; }
+  #controls label { display:flex; align-items:center; gap:5px; color:var(--dim); }
+  select { border:1px solid #343a47; border-radius:7px; background:#20252e; color:var(--text); padding:6px 8px; }
+  button { border:1px solid #343a47; border-radius:8px; background:#20252e; color:var(--text); padding:7px 12px; }
+  #stage { position:relative; flex:1; min-height:0; background:#000; display:grid; place-items:center; overflow:hidden; }
+  #watchVideo, #watchCanvas { width:100%; height:100%; object-fit:contain; background:#000; }
+  #waiting { position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; color:var(--dim); pointer-events:none; }
+  #waiting strong { display:block; color:var(--text); font-size:18px; margin-bottom:8px; }
+  #hint { padding:9px 12px; background:var(--bar); color:var(--dim); text-align:center; font-size:12px; }
+  body.live header,
+  body.live #controls,
+  body.live #hint { display:none; }
+  body.live #stage { width:100vw; height:100vh; }
+</style>
+</head>
+<body>
+<header>
+  <span id="state">正在连接电脑画面…</span>
+  <span id="fps">-- fps</span>
+  <button id="fullscreen">全屏</button>
+</header>
+<div id="controls">
+  <strong>1080p / 60fps</strong>
+  <span id="configText">WebRTC 低延迟</span>
+</div>
+<main id="stage">
+  <video id="watchVideo" autoplay muted playsinline></video>
+  <canvas id="watchCanvas" hidden></canvas>
+  <div id="waiting"><div><strong>等待电脑开始共享</strong>在电脑上点击“共享屏幕”后，画面会自动出现。</div></div>
+</main>
+<div id="hint">电脑点击“共享屏幕”后，画面自动出现。</div>
+<script type="module" src="/js/watch-live.js?v=48"></script>
+</body>
+</html>
